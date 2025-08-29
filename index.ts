@@ -13,6 +13,13 @@ const activeRequestGauge = new client.Gauge({
     help: 'number of active request'
 });
 
+const httpRequestDurationMicroseconds = new client.Histogram({
+    name: 'http_request_duration_ms',
+    help: 'Duration of HTTP requests in ms',
+    labelNames: ['method', 'route', 'code'],
+    buckets: [0.1, 5, 15, 50, 100, 300, 500, 1000, 3000, 5000] // Define your own buckets here
+});
+
 function middleware(req: Request, res: Response, next: NextFunction){
     if (req.path !== "/metrics"){
         activeRequestGauge.inc()
@@ -32,6 +39,12 @@ function middleware(req: Request, res: Response, next: NextFunction){
         if(req.route.path !== "/metrics"){
         activeRequestGauge.dec()
         }
+
+        httpRequestDurationMicroseconds.observe({
+            method :req.method,
+            route : req.route ? req.route.path : req.path,
+            code: res.statusCode
+        }, endTime - startTime)
     });
     next();
 };
@@ -41,7 +54,7 @@ app.use(middleware)
 
 
 app.get("/cpu",async (req,res)=>{
-    await new Promise(s => setTimeout(s,10000))
+    await new Promise(s => setTimeout(s, Math.random() * 1000))
     res.json({
         message: "cpu intensive task has been done."
     })
